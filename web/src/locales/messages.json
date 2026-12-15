@@ -1181,6 +1181,7 @@
     "web/src/app/task-list/ListChrome.tsx"
   ],
   "Add a task to {sectionName}": [
+    "web/src/app/ProjectCards.tsx",
     "web/src/app/QuickAddSheet.tsx",
     "web/src/app/Sections.tsx"
   ],
@@ -3205,6 +3206,7 @@
     "web/src/lib/settingsCopy.ts"
   ],
   "Cards": [
+    "web/src/app/ProjectsView.tsx",
     "web/src/app/themes/EditorSections.tsx",
     "web/src/app/views/DisplayOptionsBody.tsx"
   ],
@@ -9765,6 +9767,7 @@
     "web/src/app/goals/GoalForm.tsx"
   ],
   "Layout": [
+    "web/src/app/ProjectsView.tsx",
     "web/src/app/calendar/ProjectCalendar.tsx",
     "web/src/app/settingsSections.ts",
     "web/src/app/task-list/ListChrome.tsx",
@@ -14334,6 +14337,7 @@
     "web/src/app/focus/FocusSettings.tsx"
   ],
   "Pinned": [
+    "web/src/app/ProjectCards.tsx",
     "web/src/app/notes/NotesPage.tsx",
     "web/src/app/notes/NotesSidebar.tsx",
     "web/src/app/notes/NotesStream.tsx"
@@ -17392,6 +17396,7 @@
   ],
   "Show all ({n})": [
     "web/src/app/ActivityPanel.tsx",
+    "web/src/app/ProjectCards.tsx",
     "web/src/app/task-detail/CompletionHistory.tsx"
   ],
   "Show all routines": [
@@ -17466,6 +17471,7 @@
   ],
   "Show less": [
     "web/src/app/ActivityPanel.tsx",
+    "web/src/app/ProjectCards.tsx",
     "web/src/app/ProjectNote.tsx",
     "web/src/app/calendar/DayColumn.tsx",
     "web/src/app/calendar/MonthWeek.tsx",
@@ -17477,6 +17483,7 @@
     "web/src/app/locations/MapsSettings.tsx"
   ],
   "Show more": [
+    "web/src/app/ProjectCards.tsx",
     "web/src/app/ProjectNote.tsx",
     "web/src/app/UnlinkedMentions.tsx",
     "web/src/app/habits/CheckIns.tsx",
@@ -18705,6 +18712,7 @@
   ],
   "Table": [
     "web/src/app/EditorChrome.tsx",
+    "web/src/app/ProjectsView.tsx",
     "web/src/app/editorCommands.ts"
   ],
   "Take a break": [
@@ -27612,6 +27620,7 @@
     "web/src/app/UsersPanel.tsx"
   ],
   "{n} done": [
+    "web/src/app/ProjectCards.tsx",
     "web/src/app/review/DoneForToday.tsx"
   ],
   "{n} failed ({error})": [

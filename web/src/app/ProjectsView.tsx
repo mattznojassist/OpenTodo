@@ -6,6 +6,8 @@
 // offline and follows sync.
 import { type ComponentProps, type KeyboardEvent, useEffect, useMemo, useState } from 'react'
 import { useAllTaskRows, useMembershipMap, useProjects, useProjectsLoaded } from '../lib/localData'
+import { readEnum, writeString } from '../lib/deviceStorage'
+import { ProjectCards } from './ProjectCards'
 import { createProject } from '../lib/ops'
 import { compareProjects, firstDirection, summarizeProjects, type ProjectSortKey } from '../lib/projectHealth'
 import { buildProjectTree, siblingEdges, visibleProjects, type ProjectNode } from '../lib/projects'
@@ -16,7 +18,7 @@ import { matchSidebar } from '../lib/sidebarFind'
 import { flattenTree } from '../lib/tree'
 import { useMinuteNow } from '../lib/timeEntries'
 import { t } from '../lib/i18n'
-import { Button, DESKTOP_HEADER_QUERY, EmptyState, IconButton, MenuItem, PageBody, PageHeader, Skeleton, Tabs, useMediaQuery } from '../ui'
+import { Button, DESKTOP_HEADER_QUERY, EmptyState, IconButton, MenuItem, SegmentedControl, PageBody, PageHeader, Skeleton, Tabs, useMediaQuery } from '../ui'
 import { ArchivedProjectsSection } from './ArchivedProjects'
 import { NamePrompt } from './NamePrompt'
 import { useProjectBulk } from './projectBulk'
@@ -54,6 +56,8 @@ export function ProjectsView({ archived }: { archived?: boolean }) {
   const [folded, setFolded] = useState<Set<string>>(() => new Set())
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<ProjectsSort | null>(null)
+  const [layout, setLayout] = useState(() => readEnum('projects-layout', ['table', 'cards'] as const, 'table'))
+  const cards = layout === 'cards'
   const [creating, setCreating] = useState(false)
   const [tab, setTab] = useState<'active' | 'archived'>(() => (wantsArchived(archived) ? 'archived' : 'active'))
   useEffect(() => {
@@ -97,7 +101,7 @@ export function ProjectsView({ archived }: { archived?: boolean }) {
     if (composing(e)) return
     if (e.key === 'Enter' && found?.order[0]) { e.preventDefault(); navigate({ view: 'project', id: found.order[0].id }) }
     else if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); setQuery('') }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); document.querySelector<HTMLElement>('[data-projects-table] [data-project-open]')?.focus() }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); document.querySelector<HTMLElement>('[data-testid="projects-page"] [data-project-open]')?.focus() }
   }
   // The find field takes focus where a keyboard is likely (`g r`, then type); a touch screen keeps its keyboard closed.
   // Opened as the start view at launch, focus stays where the browser put it, so shortcuts still work (start-view-all-projects D7).
@@ -114,9 +118,11 @@ export function ProjectsView({ archived }: { archived?: boolean }) {
         </> : <IconButton icon="plus" size="sm" label={t('New project')} className="touch-target" onClick={() => setCreating(true)} />}
         overflow={<>
           {!desktop && <MenuItem label={t('From a template…')} icon="copy" onSelect={requestTemplateDialog} />}
-          <MenuItem label={t('Collapse all')} icon="chevrons-down-up" onSelect={() => setFolded(new Set(tree.nodes.keys()))} />
-          <MenuItem label={t('Expand all')} icon="chevrons-up-down" onSelect={() => setFolded(new Set())} />
-          {(tab === 'active' ? projects.length : archivedCount) > 0 && <>{bulk.selectItem}{bulk.selectAllItem}</>}
+          {(!cards || tab === 'archived') && <>
+            <MenuItem label={t('Collapse all')} icon="chevrons-down-up" onSelect={() => setFolded(new Set(tree.nodes.keys()))} />
+            <MenuItem label={t('Expand all')} icon="chevrons-up-down" onSelect={() => setFolded(new Set())} />
+            {(tab === 'active' ? projects.length : archivedCount) > 0 && <>{bulk.selectItem}{bulk.selectAllItem}</>}
+          </>}
         </>} />
       <ProjectTabs archived={archivedCount} label={t('Projects')} value={tab} rowClassName="ui-tab-row-soft"
         onChange={(id) => {
@@ -128,14 +134,18 @@ export function ProjectsView({ archived }: { archived?: boolean }) {
         }}
         tabs={[{ id: 'active', label: t('Active'), count: projects.length }, { id: 'archived', label: t('Archived'), count: archivedCount }]}>
         {tab === 'active' ? <>
-          <div className="mb-3 max-w-sm">
-            <input className="ui-input" type="search" placeholder={t('Find a project…')} aria-label={t('Find a project')} value={query}
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <input className="ui-input min-w-0 max-w-sm" type="search" placeholder={t('Find a project…')} aria-label={t('Find a project')} value={query}
               onChange={(e) => setQuery(e.target.value)} onKeyDown={onFindKey} autoFocus={autoFocus} enterKeyHint="go" autoComplete="off" data-projects-find />
-            {found?.empty && <p className="px-2 pt-2 text-meta text-faint" role="status">{t('Nothing matches.')}</p>}
+            <SegmentedControl label={t('Layout')} className="shrink-0" value={layout}
+              options={[{ id: 'table', label: t('Table') }, { id: 'cards', label: t('Cards') }]}
+              onChange={(id) => { activeBulk.clear(); setLayout(id); writeString('projects-layout', id) }} />
           </div>
+          {found?.empty && <p className="px-2 pt-2 text-meta text-faint" role="status">{t('Nothing matches.')}</p>}
           {/* Until the projects are read, the skeleton (motion-polish D2). */}
           {!loaded && <Skeleton shape="row" count={5} label={t('Loading the list…')} />}
-          {loaded && projects.length > 0 && <ProjectsTable rows={rows} summaries={summaries} memberships={memberMap} dimmed={dimmed}
+          {loaded && projects.length > 0 && cards && <ProjectCards rows={found ? everyRow.filter((n) => found.matched.has(n.id)) : everyRow} tasks={tasks} />}
+          {loaded && projects.length > 0 && !cards && <ProjectsTable rows={rows} summaries={summaries} memberships={memberMap} dimmed={dimmed}
             folded={folded} foldable={!found} onFold={fold} sort={sort} onSort={onSort} today={today} now={now}
             canMove={(n) => !sort && canEditProject(roleOf(n.id, memberMap))} edges={(n) => siblingEdges(tree, n)}
             tick={activeBulk.tickOf} onSelectKey={activeBulk.onKey} />}

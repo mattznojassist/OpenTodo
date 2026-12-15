@@ -3,6 +3,9 @@
 // project-organization "All projects page" and "Archived projects list").
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { removeItem } from '../lib/deviceStorage'
+import { setFavourite } from '../lib/favourites'
+import { onQuickAddSheetRequest } from './QuickAddSheet'
 import { db } from '../lib/db'
 import { archiveProject, createProject, createTask, resetDeviceId } from '../lib/ops'
 import { click, flush, key, render, type, waitFor } from '../ui/test-utils'
@@ -23,6 +26,58 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllGlobals() })
 
 const names = (root: ParentNode) => [...root.querySelectorAll('[data-project-open] .truncate')].map((e) => e.textContent)
+
+describe('Project cards', () => {
+  afterEach(() => removeItem('projects-layout'))
+
+  it('uses saved favourites and live tasks offline, with a way back to the table', async () => {
+    const work = await createProject({ name: 'Workshop' })
+    const trip = await createProject({ name: 'Journey' })
+    const old = await createProject({ name: 'Archive' })
+    await archiveProject(old)
+    await setFavourite('project', trip, true)
+    const id = await createTask({ title: 'Book ticket', project_id: trip })
+    const r = await render(<ProjectsView />)
+    await waitFor(() => names(r.container).length === 2)
+    await click(r.container.querySelector('[data-segment="cards"]')!)
+    await waitFor(() => !!r.container.querySelector('[aria-label="Complete Book ticket"]:not([disabled])'))
+    const ids = () => [...r.container.querySelectorAll('[data-project-card]')].map((c) => c.getAttribute('data-project-card'))
+    expect(ids()).toEqual([trip, work])
+    const add = vi.fn()
+    const off = onQuickAddSheetRequest(add)
+    try {
+      await click(r.container.querySelector('[aria-label="Add a task to Journey"]')!)
+      expect(add.mock.calls[0][0].projectId).toBe(trip)
+    } finally { off() }
+    await click(r.container.querySelector('[aria-label="Complete Book ticket"]')!)
+    await waitFor(async () => !!(await db.tasks.get(id))?.completed_at)
+    await waitFor(() => !r.container.querySelector('[data-task-id]'))
+    await click(r.container.querySelector('[data-project-card] button[aria-expanded="false"]:not([disabled]):not([aria-haspopup])')!)
+    await waitFor(() => !!r.container.querySelector('[aria-label="Reopen Book ticket"]'))
+    await click(r.container.querySelector('[aria-label="Reopen Book ticket"]')!)
+    await waitFor(async () => (await db.tasks.get(id))?.completed_at === null)
+    await type(r.container.querySelector('[data-projects-find]')!, 'work')
+    await waitFor(() => ids().length === 1)
+    expect(ids()).toEqual([work])
+    await r.unmount()
+    const second = await render(<ProjectsView />)
+    await waitFor(() => second.container.querySelectorAll('[data-project-card]').length === 2)
+    await click(second.container.querySelector('[data-segment="table"]')!)
+    await waitFor(() => names(second.container).length === 2)
+    await second.unmount()
+  })
+
+  it('leaves shared viewer lists read only', async () => {
+    const id = await createProject({ name: 'Team' })
+    await createTask({ title: 'Review draft', project_id: id })
+    await db.memberships.put({ projectId: id, ownerId: 'other', role: 'viewer', members: [] })
+    const r = await render(<ProjectsView />)
+    await click(r.container.querySelector('[data-segment="cards"]')!)
+    await waitFor(() => !!r.container.querySelector('[aria-label="Complete Review draft"]:disabled'))
+    expect(r.container.querySelector('[aria-label="Add a task to Team"]')).toBeNull()
+    await r.unmount()
+  })
+})
 
 describe('All projects page', () => {
   it('Find a project: the matches with their ancestors, Enter opens the first (offline)', async () => {

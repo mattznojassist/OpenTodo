@@ -1,0 +1,1 @@
+- **Project cards.** In All projects, choose Cards to see pinned projects first and check tasks across projects. Switch back to Table at any time.
